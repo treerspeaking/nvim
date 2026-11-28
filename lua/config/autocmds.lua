@@ -218,6 +218,10 @@ end
 --- @param buf number
 --- @return boolean
 local function is_modifiable(buf)
+  if not vim.api.nvim_buf_is_valid(buf) then
+    return false
+  end
+
   if not vim.bo[buf].modifiable then
     return false
   end
@@ -268,3 +272,5 @@ create_auto_format_autocmds(opts.trigger_events.immediate_save, function(callbac
   debounce_module.cancel_timer(callback_args.buf)
   auto_format(callback_args.buf)
 end)
+
+create_auto_format_autocmds({ "VimLeavePre" }, debounce_module.execute_remaining_callback)

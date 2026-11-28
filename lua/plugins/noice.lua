@@ -1,6 +1,8 @@
 return {
   "folke/noice.nvim",
   opts = function(_, opts)
+    opts.lsp = opts.lsp or {}
+    opts.lsp.hover = vim.tbl_deep_extend("force", opts.lsp.hover or {}, { silent = true })
     opts.routes = opts.routes or {}
     table.insert(opts.routes, {
       filter = {
