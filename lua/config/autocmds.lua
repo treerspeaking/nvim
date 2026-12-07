@@ -229,6 +229,12 @@ local function is_modifiable(buf)
   if vim.bo[buf].readonly then
     return false
   end
+  -- If a file is rename then nvim would move to a new buffer, this prevent a save being fired when changing file's name
+  -- NOTE AI write this
+  local name = vim.api.nvim_buf_get_name(buf)
+  if name ~= "" and vim.fn.filereadable(name) == 0 then
+    return false
+  end
 
   return true
 end
