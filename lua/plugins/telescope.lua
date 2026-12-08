@@ -44,8 +44,23 @@ return {
           "--column",
           "--smart-case",
         }
+
+      local ignore_globs = { "*.lock", "node_modules/", "build/", "*.min.js", "*.class", "*.png", "*.svg", "*.jpg" }
+      local ignore_args = {}
+      for _, g in ipairs(ignore_globs) do
+        vim.list_extend(ignore_args, { "--iglob", "!" .. g })
+      end
+
+      -- grep (<leader>sg / sG / fl)
       -- Append --ignore-case to force non-case sensitive search by default
       table.insert(opts.defaults.vimgrep_arguments, "--ignore-case")
+      vim.list_extend(opts.defaults.vimgrep_arguments, ignore_args)
+
+      -- find files (<leader>ff / fF)
+      opts.pickers = opts.pickers or {}
+      opts.pickers.find_files = opts.pickers.find_files or {}
+      opts.pickers.find_files.find_command =
+        vim.list_extend({ "rg", "--files", "--color", "never", "-g", "!.git" }, ignore_args)
 
       -- We merge or extend that configuration here
       telescope.setup(opts)

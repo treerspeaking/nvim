@@ -3,6 +3,7 @@ return {
   version = "*",
   event = "VeryLazy",
   opts = {
+    auto_scroll = false,
     on_open = function(term)
       if term.direction == "horizontal" or term.direction == "vertical" then
         vim.schedule(function()
