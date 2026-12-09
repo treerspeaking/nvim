@@ -1,7 +1,35 @@
 return {
   "coder/claudecode.nvim",
   dependencies = { "folke/snacks.nvim" },
-  config = true,
+  opts = {
+    terminal = {
+      -- `split_width_percentage` only accepts fractions in (0, 1). For a fixed
+      -- column count, pass it to the Snacks window directly: width >= 1 = columns.
+      snacks_win_opts = {
+        width = 70,
+        keys = {
+          -- Snacks' terminal style maps <Esc> as "double escape to normal mode".
+          -- Override it so a single <Esc> leaves terminal mode. `expr = false` is
+          -- required because the configs are deep-merged and the default sets
+          -- `expr = true`.
+          term_normal = {
+            "<esc>",
+            function()
+              vim.cmd("stopinsert")
+            end,
+            mode = "t",
+            expr = false,
+            desc = "Escape to normal mode",
+          },
+        },
+      },
+    },
+    diff_opts = {
+      -- Otherwise the plugin resizes the terminal to a percentage of the screen
+      -- when a diff opens/closes, which would undo the fixed width.
+      auto_resize_terminal = false,
+    },
+  },
   -- `cmd` lets lazy.nvim create command stubs that load the plugin on first use,
   -- so `:ClaudeCode` and friends work on a fresh start. Without it, a keys-only
   -- spec defers loading until a <leader>a* mapping is pressed and the commands
@@ -25,6 +53,7 @@ return {
   keys = {
     { "<leader>a", nil, desc = "AI/Claude Code" },
     { "<leader>aa", "<cmd>ClaudeCode<cr>", desc = "Toggle Claude" },
+    { "<leader>ad", "<cmd>ClaudeCodeClose<cr>", desc = "Close Claude" },
     { "<leader>af", "<cmd>ClaudeCodeFocus<cr>", desc = "Focus Claude" },
     { "<leader>ar", "<cmd>ClaudeCode --resume<cr>", desc = "Resume Claude" },
     { "<leader>aC", "<cmd>ClaudeCode --continue<cr>", desc = "Continue Claude" },
@@ -38,7 +67,7 @@ return {
       ft = { "NvimTree", "neo-tree", "oil", "minifiles", "netrw", "snacks_picker_list" },
     },
     -- Diff management
-    { "<leader>ada", "<cmd>ClaudeCodeDiffAccept<cr>", desc = "Accept diff" },
-    { "<leader>add", "<cmd>ClaudeCodeDiffDeny<cr>", desc = "Deny diff" },
+    -- { "<leader>ada", "<cmd>ClaudeCodeDiffAccept<cr>", desc = "Accept diff" },
+    -- { "<leader>add", "<cmd>ClaudeCodeDiffDeny<cr>", desc = "Deny diff" },
   },
 }
