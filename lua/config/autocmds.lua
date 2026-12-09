@@ -188,6 +188,18 @@
 -- })
 --
 
+--- @alias VerboseTriggerEvent { event: string, pattern?: string }
+--- @alias TriggerEvent string | VerboseTriggerEvent
+
+--- @param event TriggerEvent
+--- @return VerboseTriggerEvent
+local function parse_trigger_event(event)
+  if type(event) == "string" then
+    return { ["event"] = event }
+  end
+  return { ["event"] = event[1], ["pattern"] = event.pattern }
+end
+
 --- My autoformat code
 local grp = vim.api.nvim_create_augroup("MyAutocmds", { clear = true })
 -- currently debounce only work for one function as timers_by_buffer is like a local shared scoped so adding anther function require a rescope somehow
@@ -198,9 +210,12 @@ local debounce_module = require("config.debounce.debounce")
 local opts = {
   trigger_events = { -- See :h events
     immediate_save = { "FocusLost", "QuitPre", "VimSuspend", "BufLeave" }, -- vim events that trigger an immediate save
-    defer_save = { "InsertLeave", "TextChanged" }, -- vim events that trigger a deferred save (saves after `debounce_delay`)
+    defer_save = { "InsertLeave", "TextChanged", { "User", pattern = "LspEditApplied" } }, -- vim events that trigger a deferred save (saves after `debounce_delay`)
     cancel_deferred_save = { "InsertEnter" }, -- vim events that cancel a pending deferred save
   },
+
+  --- @type nil|fun(buf: number): boolean
+  condition = nil,
   debounce_delay = 30000,
 }
 
@@ -218,6 +233,11 @@ end
 --- @param buf number
 --- @return boolean
 local function is_modifiable(buf)
+  -- copy from auto-save
+  if vim.fn.getbufvar(buf, "&modifiable") ~= 1 then
+    return false
+  end
+
   if not vim.api.nvim_buf_is_valid(buf) then
     return false
   end
@@ -236,6 +256,10 @@ local function is_modifiable(buf)
     return false
   end
 
+  if opts.condition ~= nil then
+    opts.condition(buf)
+  end
+
   return true
 end
 
@@ -247,6 +271,7 @@ local function auto_format(buf)
   end
   vim.api.nvim_buf_call(buf, function()
     -- print("Autoformat buffer: " .. buf)
+    -- vim.cmd("edit!")
     vim.cmd("silent! write")
   end)
 end
@@ -255,10 +280,12 @@ end
 --- @param callback_func function(callback_args: vim.api.create_autocmd.callback.args|vim.api.keyset.create_autocmd.callback_args)
 local function create_auto_format_autocmds(trigger_events, callback_func)
   for _, events in pairs(trigger_events) do
-    vim.api.nvim_create_autocmd(events, {
+    local parsed_event = parse_trigger_event(events)
+    vim.api.nvim_create_autocmd(parsed_event.event, {
       group = grp,
       nested = true,
       callback = callback_func,
+      pattern = parsed_event.pattern,
     })
   end
 end
@@ -280,3 +307,25 @@ create_auto_format_autocmds(opts.trigger_events.immediate_save, function(callbac
 end)
 
 create_auto_format_autocmds({ "VimLeavePre" }, debounce_module.execute_remaining_callback)
+
+-- rewrite the apply_workspace_edit so that wi will now call a special "LspEditApplied" defined by "User"
+-- AI code
+local orig = vim.lsp.util.apply_workspace_edit
+vim.lsp.util.apply_workspace_edit = function(edit, encoding)
+  local ret = orig(edit, encoding)
+  local uris = vim.tbl_keys(edit.changes or {})
+  for _, c in ipairs(edit.documentChanges or {}) do
+    if c.textDocument then
+      table.insert(uris, c.textDocument.uri)
+    end
+  end
+  for _, uri in ipairs(uris) do
+    local buf = vim.uri_to_bufnr(uri)
+    if vim.api.nvim_buf_is_loaded(buf) then
+      vim.api.nvim_buf_call(buf, function()
+        vim.api.nvim_exec_autocmds("User", { pattern = "LspEditApplied" })
+      end)
+    end
+  end
+  return ret
+end
