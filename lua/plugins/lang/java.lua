@@ -87,7 +87,8 @@ return {
           end
         end,
       })
-      -- :GradleRun / :GradleDebug: Gradle builds, nvim-java runs (like IntelliJ's Spring Boot setup)
+      -- :GradleRun / :GradleDebug: Gradle builds, then the app runs in a terminal or under nvim-java's
+      -- debugger (like IntelliJ's Spring Boot setup)
       require("config.gradle_run").setup()
     end,
   },
