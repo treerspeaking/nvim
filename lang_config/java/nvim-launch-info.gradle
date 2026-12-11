@@ -1,0 +1,26 @@
+// Gradle init script for :GradleRun / :GradleDebug (lua/config/gradle_run.lua).
+// Like IntelliJ's init script, it adds a task from outside, so the project's build.gradle stays untouched.
+//
+// For every module with the java plugin it registers `nvimLaunchInfo`, which
+//   1. builds everything the main source set needs at runtime (Gradle compiles: javac, -parameters, Lombok)
+//   2. prints the java executable from the module's toolchain and the runtime classpath
+//
+// Usage: ./gradlew -q --init-script nvim-launch-info.gradle :api:nvimLaunchInfo
+
+allprojects {
+    plugins.withId('java') {
+        tasks.register('nvimLaunchInfo') {
+            def runtimeClasspath = sourceSets.main.runtimeClasspath
+            def launcher = javaToolchains.launcherFor(java.toolchain)
+
+            // the classpath carries its own build tasks: this module's classes and resources,
+            // plus the jars of modules it depends on (e.g. :core:jar)
+            dependsOn runtimeClasspath
+
+            doLast {
+                println "NVIM_JAVA=${launcher.get().executablePath.asFile.absolutePath}"
+                println "NVIM_CP=${runtimeClasspath.asPath}"
+            }
+        }
+    }
+}

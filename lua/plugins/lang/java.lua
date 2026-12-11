@@ -10,72 +10,38 @@ return {
   --   },
   -- },
 
-  -- 2. Extend LazyVim's nvim-jdtls configuration
-  -- {
-  --   "mfussenegger/nvim-jdtls",
-  --   lazy = true,
-  --   opts = function(_, opts)
-  --     -- LazyVim's 'extend_or_override' allows opts.jdtls to be a function
-  --     -- that receives the fully built config (including test/debug bundles)
-  --     opts.jdtls = function(config)
-  --       local mason_registry = require("mason-registry")
-  --       local package_installed = mason_registry.is_installed("vscode-java-dependency")
-  --
-  --       if package_installed then
-  --         local java_deps_path = mason_registry.get_package("vscode-java-dependency"):get_install_path()
-  --           .. "/extension/server/com.microsoft.jdtls.ext.core-*.jar"
-  --         -- glob with list=true returns a lua table of matches
-  --         local deps_bundle = vim.fn.glob(java_deps_path, true, true)
-  --
-  --         if #deps_bundle > 0 then
-  --           vim.list_extend(config.init_options.bundles, deps_bundle)
-  --         end
-  --       end
-  --
-  --       return config
-  --     end
-  --
-  --     -- Override LazyVim's default Java test keymaps (which use jdtls.dap)
-  --     -- back to using neotest, so the debugger UI doesn't open automatically.
-  --     opts.on_attach = function(args)
-  --       local wk = require("which-key")
-  --       wk.add({
-  --         {
-  --           mode = "n",
-  --           buffer = args.buf,
-  --           { "<leader>t", group = "test" },
-  --           {
-  --             "<leader>tt",
-  --             function()
-  --               require("neotest").run.run(vim.fn.expand("%"))
-  --             end,
-  --             desc = "Run File (Neotest)",
-  --           },
-  --           {
-  --             "<leader>tr",
-  --             function()
-  --               require("neotest").run.run()
-  --             end,
-  --             desc = "Run Nearest (Neotest)",
-  --           },
-  --           {
-  --             "<leader>tT",
-  --             function()
-  --               require("neotest").run.run(vim.uv.cwd())
-  --             end,
-  --             desc = "Run All Test Files (Neotest)",
-  --           },
-  --         },
-  --       })
-  --     end
-  --   end,
-  -- },
   {
     "rcasia/neotest-java",
     lazy = true,
     ft = "java",
     dependencies = {
       "mfussenegger/nvim-dap", -- for debugging (optional)
+    },
+  },
+  {
+    "oclay1st/gradle.nvim",
+    commit = "cba2bac6b37dbc05785e8c625548fc0025564e66",
+    cmd = { "Gradle", "GradleExec", "GradleInit", "GradleFavorites" },
+    dependencies = {
+      "MunifTanjim/nui.nvim",
+    },
+    opts = {
+      gradle_executable = "./gradlew", -- Example: gradle, ./gradlew or a path to Gradle executable
+      projects_view = {
+        custom_commands = {
+          {
+            name = "bootRun (dev)",
+            description = "Run with the dev profile",
+            cmd_args = { "bootRun", "--args=--spring.profiles.active=dev" },
+          },
+          -- add more entries here, same shape
+        },
+      },
+    }, -- options, see default configuration
+    keys = {
+      { "<leader>G", desc = "Github+Gradle", mode = { "n", "v" } },
+      { "<leader>Gg", "<cmd>Gradle<cr>", desc = "Gradle Projects" },
+      { "<leader>Gf", "<cmd>GradleFavorites<cr>", desc = "Gradle Favorite Commands" },
     },
   },
   -- nvim-java handles JDTLS setup separately
@@ -96,6 +62,33 @@ return {
       })
       require("java").setup()
       vim.lsp.enable("jdtls")
+      -- jdtls only hears about build-file changes through file-change notifications, and Neovim
+      -- doesn't send those on Linux. So when a Gradle build file is saved, ask jdtls to re-import
+      -- the whole build from its root folder. (Re-importing only the changed module makes jdtls
+      -- look for gradlew in the module folder, miss it, and fall back to its built-in Gradle 8.9,
+      -- which can't run on Java 25. For the same reason, don't set
+      -- java.configuration.updateBuildConfiguration = "automatic": it re-syncs each module that way.)
+      -- Files changed outside nvim, e.g. by git pull, aren't covered.
+      vim.api.nvim_create_autocmd("BufWritePost", {
+        group = vim.api.nvim_create_augroup("jdtls_gradle_build_files", { clear = true }),
+        pattern = { "*.gradle", "*.gradle.kts", "gradle.properties" },
+        callback = function(args)
+          local file = vim.api.nvim_buf_get_name(args.buf)
+          for _, client in ipairs(vim.lsp.get_clients({ name = "jdtls" })) do
+            if client.root_dir and vim.fs.relpath(client.root_dir, file) then
+              for _, name in ipairs({ "settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts" }) do
+                local root_file = vim.fs.joinpath(client.root_dir, name)
+                if vim.uv.fs_stat(root_file) then
+                  client:notify("java/projectConfigurationUpdate", { uri = vim.uri_from_fname(root_file) })
+                  break
+                end
+              end
+            end
+          end
+        end,
+      })
+      -- :GradleRun / :GradleDebug: Gradle builds, nvim-java runs (like IntelliJ's Spring Boot setup)
+      require("config.gradle_run").setup()
     end,
   },
   {
