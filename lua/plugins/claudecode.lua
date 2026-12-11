@@ -1,6 +1,38 @@
 return {
   "coder/claudecode.nvim",
   dependencies = { "folke/snacks.nvim" },
+  init = function()
+    -- Equalize windows whenever the Claude terminal window is shown or hidden.
+    -- Plain autocmds instead of Snacks' on_win/on_close: claudecode only opens the
+    -- first window through Snacks and re-creates later ones with a native :vsplit,
+    -- so those callbacks would fire only once. Snacks sets 'winfixwidth' on the
+    -- split, so `wincmd =` leaves Claude at its fixed width and evens out the rest.
+    local group = vim.api.nvim_create_augroup("claudecode_equalize", { clear = true })
+    local function equalize()
+      vim.schedule(function()
+        vim.cmd("wincmd =")
+      end)
+    end
+    vim.api.nvim_create_autocmd("BufWinEnter", {
+      group = group,
+      callback = function(ev)
+        -- Scheduled: on the first open the filetype is set after the window appears.
+        vim.schedule(function()
+          if vim.api.nvim_buf_is_valid(ev.buf) and vim.bo[ev.buf].filetype == "claudecode" then
+            vim.cmd("wincmd =")
+          end
+        end)
+      end,
+    })
+    vim.api.nvim_create_autocmd("WinClosed", {
+      group = group,
+      callback = function(ev)
+        if vim.api.nvim_buf_is_valid(ev.buf) and vim.bo[ev.buf].filetype == "claudecode" then
+          equalize()
+        end
+      end,
+    })
+  end,
   opts = {
     terminal = {
       -- `split_width_percentage` only accepts fractions in (0, 1). For a fixed
