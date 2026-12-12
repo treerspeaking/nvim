@@ -60,8 +60,67 @@ return {
           end
         end,
       })
+      -- nvim-java reruns its debugger setup (java-dap config_dap) each time jdtls attaches to a
+      -- buffer, and that setup calls dap.terminate() if a debug session is running. Stepping into a
+      -- JDK or library class opens a new jdt:// buffer, jdtls attaches to it, and the session gets
+      -- killed. A class whose buffer is already open doesn't attach again, which is why the next run
+      -- got one level deeper. Opening any other Java file mid-debug did the same. So skip that rerun
+      -- while a session is running; a :JavaProfile save or switch still reruns it, as before.
+      -- This autocmd must be created before require("java").setup(): LspAttach autocmds run in the
+      -- order they were created, so this flag is set before nvim-java's autocmd runs.
+      local in_lsp_attach = false
+      vim.api.nvim_create_autocmd("LspAttach", {
+        group = vim.api.nvim_create_augroup("nvim_java_keep_debug_session", { clear = true }),
+        callback = function()
+          in_lsp_attach = true
+          vim.schedule(function()
+            in_lsp_attach = false
+          end)
+        end,
+      })
       require("java").setup()
+      local java_dap = require("java-dap")
+      local config_dap = java_dap.config_dap
+      java_dap.config_dap = function(...)
+        if in_lsp_attach and require("dap").session() then
+          return
+        end
+        return config_dap(...)
+      end
       vim.lsp.enable("jdtls")
+      -- nvim-java adds a "module -> mainClass" debug config per main class each time jdtls attaches
+      -- to a buffer, and each time a :JavaProfile is saved or switched, without removing the ones it
+      -- added before, so <leader>dc listed every main class once per Java file opened. When nvim-dap
+      -- reads the list, keep only the newest copy of each: it carries the current :JavaProfile
+      -- arguments. (Doing it at read time, not around nvim-java's config_dap, avoids racing its
+      -- async main-class lookup when several Java files open at once.)
+      local dap = require("dap")
+      local global_configs = dap.providers.configs["dap.global"]
+      dap.providers.configs["dap.global"] = function(bufnr)
+        local configs = global_configs(bufnr)
+        if configs ~= dap.configurations.java then
+          return configs
+        end
+        local function from_nvim_java(config)
+          return config.projectName
+            and config.mainClass
+            and config.name == config.projectName .. " -> " .. config.mainClass
+        end
+        local newest = {} ---@type table<string, integer>
+        for i, config in ipairs(configs) do
+          if from_nvim_java(config) then
+            newest[config.name] = i
+          end
+        end
+        local unique = {}
+        for i, config in ipairs(configs) do
+          if not from_nvim_java(config) or newest[config.name] == i then
+            table.insert(unique, config)
+          end
+        end
+        dap.configurations.java = unique
+        return unique
+      end
       -- jdtls only hears about build-file changes through file-change notifications, and Neovim
       -- doesn't send those on Linux. So when a Gradle build file is saved, ask jdtls to re-import
       -- the whole build from its root folder. (Re-importing only the changed module makes jdtls

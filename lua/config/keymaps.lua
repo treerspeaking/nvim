@@ -20,7 +20,7 @@ vim.keymap.set({ "n", "x" }, ";", "$", { desc = "To End of line" })
 vim.keymap.set({ "n", "x" }, "f", "^", { desc = "Jump to first non-blank" })
 vim.keymap.set("n", "<C-e>", "<C-e>j", { desc = "Scroll down and move cursor down" })
 vim.keymap.set("n", "<C-y>", "<C-y>k", { desc = "Scroll up and move cursor up" })
-vim.keymap.set("n", "<C-q>", "<C-y>k", { desc = "Scroll up and move cursor up" })
+-- vim.keymap.set("n", "<C-q>", "<C-y>k", { desc = "Scroll up and move cursor up" })
 vim.keymap.set("n", "<tab>", "<Nop>", { desc = "disable tab to jump newer cursor position" })
 vim.keymap.set("n", "<C-i>", "<C-i>", { desc = "Still allow <C-i> to jump to newer cursor position" })
 -- Scroll with Shift + Arrow keys
