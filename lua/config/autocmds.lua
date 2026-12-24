@@ -320,7 +320,7 @@ vim.lsp.util.apply_workspace_edit = function(edit, encoding)
     end
   end
   for _, uri in ipairs(uris) do
-    local buf = vim.uri_to_bufnr(uri)
+    local buf = vim.uri.to_buf(uri)
     if vim.api.nvim_buf_is_loaded(buf) then
       vim.api.nvim_buf_call(buf, function()
         vim.api.nvim_exec_autocmds("User", { pattern = "LspEditApplied" })
