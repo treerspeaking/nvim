@@ -32,6 +32,13 @@ pcall(vim.keymap.del, "i", "<S-Up>")
 pcall(vim.keymap.del, "v", "<S-Down>")
 pcall(vim.keymap.del, "v", "<S-Up>")
 
+-- Ctrl-/ toggles comments (many terminals send <C-_> when you press Ctrl-/)
+for _, key in ipairs({ "<C-/>", "<C-_>" }) do
+  vim.keymap.set("n", key, "gcc", { remap = true, desc = "Toggle comment line" })
+  vim.keymap.set("x", key, "gc", { remap = true, desc = "Toggle comment" })
+  vim.keymap.set("i", key, "<cmd>normal gcc<cr>", { desc = "Toggle comment line" })
+end
+
 -- rebind so that this single character will not be put in clipboard
 vim.keymap.set("n", "X", function()
   vim.cmd.normal({ '"_' .. vim.v.count1 .. "X", bang = true })

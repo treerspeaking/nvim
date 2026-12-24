@@ -64,9 +64,12 @@ local function pick_main(on_pick)
       return
     end
 
+    -- prompt_single: show the picker even when jdtls finds a single main class. nvim-java's default
+    -- is to pick it silently, which hides it when jdtls has lost the others (e.g. a broken index).
+    -- Could disable this later to stop prompting when building a single project
     local main = ui.select("Select the main class (module -> mainClass)", mains, function(item)
       return item.name
-    end)
+    end, { prompt_single = true })
     if main then
       vim.schedule(function()
         on_pick(main)

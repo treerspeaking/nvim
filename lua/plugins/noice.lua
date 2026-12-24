@@ -18,7 +18,8 @@ return {
         kind = "progress",
         cond = function(message)
           local p = message.opts.progress or {}
-          return p.client == "jdtls" and (p.title == "Validate documents" or p.title == "Publish Diagnostics")
+          return p.client == "jdtls"
+            and (p.title == "Validate documents" or p.title == "Publish Diagnostics" or p.title == "Building")
         end,
       },
       opts = { skip = true },
